@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Văn phòng AI</title>
+<style>
+:root{--navy:#14264f;--chu:#1c2740;--mo:#55617a;--vien:#d5dce8;--lam:#1f7a4d}
+*{box-sizing:border-box}body{margin:0;height:100vh;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr) 330px;font-family:"Segoe UI",system-ui,sans-serif;color:var(--chu);background:#fff}
+#w{position:relative;overflow:hidden;cursor:grab;touch-action:none}#w:active{cursor:grabbing}#w canvas{display:block}
+.lb{position:absolute;left:0;top:0;padding:4px 9px;border-radius:7px;font-size:12px;line-height:1.35;background:#fff;border:1px solid var(--vien);color:var(--navy);text-align:center;pointer-events:none;white-space:nowrap}
+.lb b{font-weight:600}.lb small{display:block;font-size:11.5px;max-width:200px;overflow:hidden;text-overflow:ellipsis}.lb.lam{background:var(--navy);border-color:var(--navy);color:#fff}
+#nut{position:absolute;left:16px;bottom:16px;display:flex;gap:6px}
+button{font:inherit;font-size:13px;color:var(--navy);background:#fff;border:1px solid var(--vien);border-radius:8px;min-height:36px;min-width:36px;padding:0 12px;cursor:pointer}button:hover{background:#eef2f8}
+:focus-visible{outline:2px solid #2f6fd0;outline-offset:2px}
+#so{grid-column:1;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--vien)}
+#so div{padding:14px 18px;border-left:1px solid var(--vien);font-size:13px;color:var(--mo)}#so div:first-child{border:0}#so strong{display:block;font-size:26px;line-height:1.2;color:var(--navy);font-weight:600;font-variant-numeric:tabular-nums}
+aside{grid-column:2;grid-row:1/3;border-left:1px solid var(--vien);overflow:auto;padding:18px}
+h1{font-size:20px;margin:0 0 4px;color:var(--navy)}h2{font-size:14px;margin:18px 0 4px;color:var(--navy)}#tom{margin:0 0 12px;color:var(--mo);font-size:14px}
+ul{list-style:none;margin:0;padding:0}li{border-top:1px solid var(--vien);font-size:13.5px;line-height:1.45}
+#ds button{display:block;width:100%;text-align:left;border:0;border-radius:0;padding:10px 6px;font-size:13.5px;color:var(--chu)}#ds button[aria-pressed=true]{background:#e6edf8}
+#ds span{display:block;color:var(--mo)}#ds .t{display:flex;justify-content:space-between;gap:8px;color:var(--chu)}#ds .t i{font-style:normal;color:var(--mo);white-space:nowrap}.lam .t i{color:var(--lam)!important;font-weight:600}.dung .t i{color:#a33a1f!important}
+#nk li{padding:8px 6px;color:var(--mo)}#nk b{color:var(--chu);font-weight:600}
+#loi{display:none;margin:0 0 12px;padding:10px;border-radius:8px;background:#fbe9e4;color:#7c2a15;font-size:14px}
+@media(max-width:820px){body{height:auto;display:block}#w{height:56vh;touch-action:pan-y}.lb:not(.lam){display:none}#so{grid-template-columns:1fr 1fr}#so div:nth-child(3){border-left:0}aside{border:0}}
+</style></head><body>
+<div id="w"><div id="nut"><button id="ra" aria-label="Thu nhỏ">−</button><button id="vao" aria-label="Phóng to">+</button><button id="xoay"></button><button id="chay"></button></div></div>
+<div id="so"><div><strong id="n1">–</strong>agent đang làm</div><div><strong id="n2">–</strong>việc xong hôm nay</div><div><strong id="n3">–</strong>kịch bản đã duyệt</div><div><strong id="n4">–</strong>video đã dựng</div></div>
+<aside><h1>Văn phòng AI</h1><p id="tom">Đang tải trạng thái</p>
+<p id="loi">Mất kết nối. Bấm đúp lại vào file "Mo van phong AI.bat" để chạy tiếp.</p><ul id="ds"></ul><h2>Vừa hoàn thành</h2><ul id="nk"></ul></aside>
+<script type="module">
+import * as T from './three.module.js';
+const $=i=>document.getElementById(i),w=$('w');
+const X=[-9,-5.8,-2.6,.6],LOI=-.6;
+const A=[["nghien-cuu-san-pham","Nghiên cứu sản phẩm",0,0,0x2f7d6b,0x2b1d14],["phan-tich-kenh","Phân tích kênh",1,0,0x7a4fa3,0x1c1a22],["phan-tich-khach-hang","Phân tích khách hàng",2,0,0x2a7fa8,0x5a3a22],["dieu-phoi","Điều phối",3,0,0x21386f,0x1b1b1f],["lap-ke-hoach","Lập kế hoạch",0,1,0xb8577d,0x3a2418],["viet-kich-ban","Viết kịch bản",1,1,0xd9a02b,0x1c1a22],["thiet-ke-poster","Thiết kế poster",2,1,0xd9692f,0x4a2c18],["dung-video","Dựng video",3,1,0xb23b3b,0x1b1b1f]];
+const sc=new T.Scene();sc.background=new T.Color(0xf3f6fa);
+const cam=new T.PerspectiveCamera(28,1,1,200),r=new T.WebGLRenderer({antialias:true});
+r.setPixelRatio(Math.min(devicePixelRatio,2));r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;w.prepend(r.domElement);
+sc.add(new T.HemisphereLight(0xffffff,0xd5d9e2,2.4));
+const sun=new T.DirectionalLight(0xfff6e8,1.9);sun.position.set(-7,16,9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-15,right:15,top:13,bottom:-13});sun.shadow.bias=-.0005;sun.shadow.normalBias=.03;sc.add(sun);
+const kho={},M=c=>kho[c]??=new T.MeshLambertMaterial({color:c});
+const add=(p,g,x,y,z,c)=>{const m=new T.Mesh(g,M(c));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m};
+const box=(p,x,y,z,a,b,c,k)=>add(p,new T.BoxGeometry(a,b,c),x,y,z,k),cyl=(p,x,y,z,a,b,h,k)=>add(p,new T.CylinderGeometry(a,b,h,18),x,y,z,k),sph=(p,x,y,z,a,k)=>add(p,new T.SphereGeometry(a,20,16),x,y,z,k);
+box(sc,0,-.15,0,23,.3,14.6,0xfbfbfa);for(let i=-10;i<=10;i+=2)box(sc,i,.002,0,.025,.006,14.4,0xe4e7ec);for(let i=-6;i<=6;i+=2)box(sc,0,.002,i,22.8,.006,.025,0xe4e7ec);
+box(sc,7.9,.02,-4.5,6,.03,3.6,0xcfdcec);box(sc,7.9,.02,4,6.2,.03,4.4,0xdfe9dc);
+const tuong=(x,z,a,c,h=1.1)=>{box(sc,x,h/2,z,a,h,c,0xf0eee9);box(sc,x,h+.04,z,a+.02,.08,c+.02,0x2f6fd0)};
+tuong(0,-7.2,23,.2);tuong(-11.4,0,.2,14.2);tuong(4.1,-4.6,.2,5);tuong(4.1,4.2,.2,5.8);
+const cay=(x,z,k=1)=>{cyl(sc,x,.25*k,z,.3*k,.22*k,.5*k,0xffffff);[[0,1,0,.46],[.24,.75,.1,.33],[-.24,.8,-.1,.35]].forEach(q=>sph(sc,x+q[0]*k,q[1]*k,z+q[2]*k,q[3]*k,0x4d9a5b))};
+cay(-10.7,-6.5);cay(-10.7,6.5);cay(3.3,-6.5);cay(10.9,-6.5,1.1);cay(10.9,6.6);cay(4.9,6.6,.9);
+box(sc,7.9,.3,-6.35,4.4,.6,.9,0x3b5fa5);box(sc,7.9,.75,-6.85,4.4,.8,.25,0x3b5fa5);[5.6,10.2].forEach(x=>box(sc,x,.45,-6.4,.25,.9,1,0x34549a));
+box(sc,7.9,.38,-4.3,1.3,.1,.8,0xc99c63);[-.5,.5].forEach(d=>box(sc,7.9+d,.17,-4.3,.08,.34,.6,0x8d6a3f));box(sc,7.7,.45,-4.3,.35,.04,.25,0xd9692f);
+box(sc,10.9,.5,-2.2,.7,1,1.7,0xc99c63);box(sc,10.9,1.03,-2.2,.8,.06,1.8,0xffffff);box(sc,11,1.35,-2.5,.45,.6,.45,0x2b3347);cyl(sc,10.8,1.13,-1.8,.07,.06,.14,0xd9692f);
+box(sc,7.9,.78,4,3,.08,1.7,0x2d7d5f);box(sc,7.9,.825,4,3,.01,.04,0xffffff);box(sc,7.9,.92,4,.03,.2,1.8,0xffffff);[[-1.3,-.7],[1.3,-.7],[-1.3,.7],[1.3,.7]].forEach(q=>box(sc,7.9+q[0],.37,4+q[1],.08,.74,.08,0x4a5468));
+box(sc,1.9,.9,6.75,2.6,1.8,.5,0xc99c63);[.45,.95,1.45].forEach((y,j)=>{for(let i=0;i<8;i++)box(sc,.85+i*.29,y,6.52,.16,.32+(i*7+j)%3*.05,.12,[0x2f6fd0,0xd9692f,0xf0d9ae,0x2f7d6b,0xb8577d][(i+j*2)%5])});
+const bong=sph(sc,7.9,1.1,4,.06,0xffffff);
+// chỗ nghỉ: x, z, hướng nhìn, ngồi
+const CHO=[[6.6,-6.05,0,1],[9.2,-6.05,0,1],[10.2,-2.2,Math.PI/2,0],[6.05,4,Math.PI/2,0],[9.75,4,-Math.PI/2,0],[7.9,1.6,0,0],[2.9,5.7,-.6,0],[-10.4,LOI,Math.PI/2,0]],chiem=CHO.map(()=>null);
+const P=[];
+A.forEach(([id,ten,cot,hang,c,toc],i)=>{
+const bx=X[cot],bz=hang?3.7:-4.2,gz=bz-1.05,o=new T.Group();o.position.set(bx,0,bz);sc.add(o);
+box(o,0,.92,0,2,.08,1.05,0xe3c08e);[-.9,.9].forEach(x=>box(o,x,.45,0,.07,.88,.9,0xffffff));
+box(o,0,1.4,.25,1,.6,.05,0x222b3d);box(o,0,1.03,.25,.09,.2,.05,0x222b3d);box(o,0,.98,-.2,.6,.03,.2,0xd5dae3);cyl(o,.75,1.03,-.1,.07,.06,.14,c);
+const den=new T.Mesh(new T.PlaneGeometry(.9,.5),new T.MeshBasicMaterial({color:0x5c6980}));den.position.set(0,1.4,.279);o.add(den);
+box(o,0,.5,-1.05,.6,.08,.55,0x39445c);box(o,0,.95,-1.36,.6,.7,.07,0x39445c);cyl(o,0,.24,-1.05,.05,.05,.48,0x39445c);cyl(o,0,.04,-1.05,.28,.28,.05,0x39445c);
+const n=new T.Group();sc.add(n);const DA=0xf1c9a5,than=new T.Group();n.add(than);
+add(than,new T.CapsuleGeometry(.21,.34,6,16),0,1.03,0,c);cyl(than,0,1.4,0,.07,.07,.12,DA);
+const dau=new T.Group();dau.position.y=1.6;than.add(dau);sph(dau,0,0,0,.2,DA);const mu=sph(dau,0,.05,-.035,.215,toc);mu.scale.set(1,.9,.95);[-.07,.07].forEach(x=>sph(dau,x,0,.188,.022,0x1c2740));
+const chan=[-.1,.1].map(x=>{const g=new T.Group();g.position.set(x,.76,0);than.add(g);box(g,0,-.18,0,.15,.4,.17,0x34405a);const k=new T.Group();k.position.y=-.37;g.add(k);box(k,0,-.17,0,.14,.36,.15,0x34405a);box(k,0,-.35,.05,.15,.08,.26,0xffffff);return[g,k]});
+const tay=[-.27,.27].map(x=>{const g=new T.Group();g.position.set(x,1.25,0);than.add(g);box(g,0,-.14,0,.11,.34,.13,c);const k=new T.Group();k.position.y=-.29;g.add(k);box(k,0,-.12,0,.1,.26,.11,DA);return[g,k]});
+const giay=box(n,0,1.05,.42,.34,.03,.42,0xffffff);giay.visible=false;
+const l=document.createElement('div');l.className='lb';const lt=document.createElement('b'),ls=document.createElement('small');lt.textContent=ten;l.append(lt,ls);w.insertBefore(l,$('nut'));
+const li=document.createElement('li'),b=document.createElement('button');b.setAttribute('aria-pressed','false');const t=document.createElement('span'),tn=document.createElement('b'),ti=document.createElement('i'),v=document.createElement('span'),k=document.createElement('span');t.className='t';tn.textContent=ten;t.append(tn,ti);b.append(t,v,k);li.append(b);$('ds').append(li);
+const p={id,i,ten,ban:[bx,gz,0,1],hang,n,than,dau,chan,tay,giay,den,l,ls,li,ti,v,k,on:null,duong:[],dich:null,o:-1,ngoi:0,doi:0,pha:i*1.7,di:false,cao:0};
+b.onclick=()=>{theo=theo===p?null:p;P.forEach(q=>q.li.firstChild.setAttribute('aria-pressed',q===theo))};P.push(p)});
+let theo=null;const dp=P[3];
+// đường đi: ra khỏi chỗ -> lối đi chính -> vào chỗ, không xuyên bàn
+const raLoi=(p,x,z)=>{const b=p.ban;return Math.hypot(x-b[0],z-b[1])<.3?(p.hang?[[b[0]+1.1,b[1]],[b[0]+1.1,LOI]]:[[b[0]+1.6,b[1]],[b[0]+1.6,LOI]]):[[x,LOI]]};
+function den(p,c,ngay){const x=p.n.position.x,z=p.n.position.z,g=c===p.ban;p.dich=c;if(ngay){p.n.position.set(c[0],0,c[1]);p.n.rotation.y=c[2];p.duong=[];return}
+if(Math.hypot(x-c[0],z-c[1])<.05){p.duong=[];return}
+const ra=Math.abs(z-LOI)<.05?[]:p.duong.length?p.raDo||[[x,LOI]]:raLoi(p,x,z),vao=g?raLoi(p,p.ban[0],p.ban[1]).reverse():[[c[0],LOI]];p.duong=[...ra,...vao,[c[0],c[1]]]}
+const nha=p=>{if(p.o>=0){chiem[p.o]=null;p.o=-1}};
+function nghi(p,ngay){const t=CHO.map((_,i)=>i).filter(i=>!chiem[i]);const i=t[Math.floor(Math.random()*t.length)];nha(p);chiem[i]=p;p.o=i;p.doi=9+Math.random()*16;den(p,CHO[i],ngay)}
+function doiTT(p,a){const on=a.tt=='lam',ban=on||(p===dp&&a.tt=='xong');if(p.on===null){ban?den(p,p.ban,true):nghi(p,true)}
+else if(ban&&p.dich!==p.ban){nha(p);p.nop=0;xin(p,()=>den(p,p.ban))}
+else if(!ban&&p.o<0&&!p.nop){if(p.on&&a.tt=='xong'){p.nop=1;xin(p,()=>den(p,[dp.ban[0]+(p.i%2?.4:-.4),-2.9,Math.PI,0]))}else xin(p,()=>nghi(p))}p.on=on}
+// đang đi giữa chừng thì đi hết đoạn hiện tại mới đổi hướng, để không cắt qua bàn
+const xin=(p,f)=>{p.duong.length?p.cho=f:f()};
+const phut=s=>{s=Math.max(0,s);return s<60?'dưới 1 phút':s<3600?Math.floor(s/60)+' phút':s<86400?Math.floor(s/3600)+' giờ '+Math.floor(s%3600/60)+' phút':Math.floor(s/86400)+' ngày'};
+// bản trên GitHub Pages: đọc trạng thái do máy ở văn phòng gửi lên, chậm khoảng 5-10 phút
+const MANG=location.hostname.endsWith('.github.io'),NGUON=MANG?`https://raw.githubusercontent.com/${location.hostname.split('.')[0]}/${location.pathname.split('/')[1]}/trang-thai/trang-thai.json`:'/trang-thai';
+if(MANG)$('loi').textContent='Chưa đọc được trạng thái từ GitHub. Trang sẽ tự thử lại.';
+async function tai(){try{const q=await fetch(NGUON,{cache:'no-store',signal:AbortSignal.timeout(15000)});if(!q.ok)throw 0;const j=await q.json();let n=0;
+const luc=new Date(j.luc*1000).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}),cu=MANG&&Date.now()/1000-j.luc>1800;
+if(MANG){if(cu)for(const k in j.agent)if(j.agent[k].tt=='lam')j.agent[k].tt='nghi';j.luc=Date.now()/1000}
+for(const p of P){const a=j.agent[p.id],on=a.tt=='lam',ch=p===dp,im=j.luc-(a.moi_nhat||0);n+=on;doiTT(p,a);
+p.ti.textContent=on?'Đang làm '+phut(j.luc-a.bat_dau):a.tt=='xong'?(ch?'Đang chờ bạn':'Xong '+phut(j.luc-(a.xong||a.moi_nhat))+' trước'):a.tt=='dung'?'Đã dừng giữa chừng':'Chưa có việc';
+p.v.textContent=a.viec||'';p.k.textContent=on?a.lam+(a.moi_nhat&&im>120?' (bước này đã chạy '+phut(im)+')':''):'';
+p.ls.textContent=on?a.lam:ch&&a.tt=='xong'?'Đang chờ bạn':a.tt=='dung'?'Đã dừng':'';p.ls.hidden=!p.ls.textContent;p.l.className='lb '+a.tt;p.li.className=a.tt;p.den.material.color.set(on?0x7cc4ff:0x5c6980)}
+$('tom').textContent=cu?'Máy ở văn phòng đang tắt. Trạng thái gần nhất lúc '+luc:(n?n+' agent đang làm việc':'Cả đội đang nghỉ')+(MANG?', cập nhật lúc '+luc:', tự cập nhật mỗi 2 giây');$('loi').style.display='none';document.title=(n?'('+n+') ':'')+'Văn phòng AI';
+const s=j.sp,m=x=>s.ke_hoach?x+' / '+s.ke_hoach:x;$('n1').textContent=n;$('n2').textContent=j.xong_hom_nay;$('n3').textContent=m(s.duyet);$('n4').textContent=m(s.video);
+$('nk').replaceChildren(...j.xong.map(x=>{const e=document.createElement('li'),b=document.createElement('b');b.textContent=x.viec;e.append(b,document.createElement('br'),(P.find(p=>p.id==x.a)?.ten||'')+', '+phut(j.luc-x.luc)+' trước');return e}))}
+catch(e){$('loi').style.display='block';$('tom').textContent='Trạng thái bên dưới có thể đã cũ'}
+setTimeout(tai,MANG?60000:2000)}
+P.forEach(p=>p.n.position.set(p.ban[0],0,p.ban[1]));tai();
+let chay=localStorage.chay!=='0',xoay=chay&&!matchMedia('(prefers-reduced-motion: reduce)').matches,goc=.55,cao=.72,xa=1,keo=null,W=1,H=1,tr=0;const nhin=new T.Vector3(0,0,.2),v=new T.Vector3();
+const ghi=()=>{$('xoay').textContent=xoay?'Dừng xoay':'Tự xoay';$('chay').textContent=chay?'Dừng chuyển động':'Cho chuyển động'};ghi();
+$('xoay').onclick=()=>{xoay=!xoay;ghi()};$('chay').onclick=()=>{chay=!chay;localStorage.chay=chay?'1':'0';if(!chay)xoay=false;ghi()};
+const zoom=k=>xa=Math.max(.35,Math.min(1.3,xa*k));$('vao').onclick=()=>zoom(.8);$('ra').onclick=()=>zoom(1.25);
+r.domElement.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.1:.9)},{passive:false});
+r.domElement.onpointerdown=e=>{keo=[e.clientX,e.clientY];r.domElement.setPointerCapture(e.pointerId)};
+r.domElement.onpointermove=e=>{if(keo){goc-=(e.clientX-keo[0])*.006;cao=Math.max(.35,Math.min(1.3,cao+(e.clientY-keo[1])*.004));keo=[e.clientX,e.clientY]}};
+r.domElement.onpointerup=r.domElement.onpointercancel=()=>keo=null;
+new ResizeObserver(()=>{W=w.clientWidth;H=w.clientHeight;r.setSize(W,H);cam.aspect=W/H;cam.updateProjectionMatrix()}).observe(w);
+const gan=(a,b,k)=>a+(b-a)*k,quay=(a,b,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k;
+function song(p,dt,t){const n=p.n;let di=false;
+if(p.duong.length&&p.ngoi<.15){let d=p.duong[0],dx=d[0]-n.position.x,dz=d[1]-n.position.z,q=Math.hypot(dx,dz),b=1.9*dt;di=true;
+if(q>.01)n.rotation.y=quay(n.rotation.y,Math.atan2(dx,dz),Math.min(1,dt*9));
+if(q<=b){n.position.set(d[0],0,d[1]);p.duong.shift();
+if(p.cho&&Math.abs(d[1]-LOI)<.05||p.cho&&!p.duong.length){const f=p.cho;p.duong=[];p.cho=null;f()}
+else if(!p.duong.length&&p.nop==1){p.nop=2;p.doi=2.5}}
+else{n.position.x+=dx/q*b;n.position.z+=dz/q*b}}
+else if(!p.duong.length&&p.dich){n.rotation.y=quay(n.rotation.y,p.dich[2],Math.min(1,dt*7));p.doi-=dt;
+if(p.doi<0){if(p.nop==2){p.nop=0;nghi(p)}else if(p.o>=0)nghi(p)}}
+const ngoi=!p.duong.length&&p.dich&&p.dich[3]?1:0;p.ngoi=gan(p.ngoi,ngoi,Math.min(1,dt*7));const g=p.ngoi,k=Math.min(1,dt*12);
+p.pha+=dt*(di?8.5:0);const s=di?Math.sin(p.pha)*.6:0,go=p.on&&g>.9,bg=!go&&p.o>=3&&p.o<=4&&!di;p.giay.visible=!!p.nop;
+p.than.position.y=-.2*g+(di?Math.abs(Math.cos(p.pha))*.04:0);
+p.chan.forEach(([a,b],i)=>{const d=i?-s:s;a.rotation.x=gan(a.rotation.x,g>.05?-1.5*g:d,k);b.rotation.x=gan(b.rotation.x,g>.05?1.5*g:Math.max(0,-d)*1.1,k)});
+p.tay.forEach(([a,b],i)=>{const d=i?s:-s;let x=d*.8,y=-.25;if(p.nop){x=-.5;y=-.95}else if(go){x=-.75;y=-.75+Math.sin(t*13+i*2.4+p.i)*.13}else if(bg&&i){x=-.9+Math.sin(t*4.2+(p.o==3?0:Math.PI))*.5;y=-.7}else if(p.o==2&&i&&!di){x=-.7;y=-1.1+Math.sin(t*.9)*.35}else if(g>.5){x=-.5;y=-.6}a.rotation.x=gan(a.rotation.x,x,k);b.rotation.x=gan(b.rotation.x,y,k)});
+p.dau.rotation.set(go?.14+Math.sin(t*1.7+p.i)*.04:0,di||go?0:Math.sin(t*.7+p.i)*.4,0)}
+const dong=new T.Clock();
+r.setAnimationLoop(()=>{const dt=Math.min(.05,dong.getDelta());if(chay){tr+=dt;P.forEach(p=>song(p,dt,tr));
+const du=[3,4].every(i=>chiem[i]&&!chiem[i].duong.length);bong.visible=du;if(du){const u=Math.sin(tr*4.2);bong.position.set(7.9+u*1.35,.95+(1-u*u)*.35,4+Math.sin(tr*2.1)*.3)}}
+if(xoay&&!keo)goc+=dt*.07;
+const R=43*Math.max(1,1.5/cam.aspect)*(theo?Math.min(xa,.5):xa),k=Math.min(1,dt*4);nhin.lerp(theo?v.set(theo.n.position.x,.8,theo.n.position.z):v.set(0,0,.2),k);
+cam.position.set(nhin.x+Math.sin(goc)*Math.cos(cao)*R,nhin.y+Math.sin(cao)*R,nhin.z+Math.cos(goc)*Math.cos(cao)*R);cam.lookAt(nhin);cam.updateMatrixWorld();
+const ds=P.map(p=>{v.set(p.n.position.x,2-.2*p.ngoi,p.n.position.z).project(cam);const q=p.l.offsetWidth,z=p.l.offsetHeight;return{p,q,z,x:(v.x+1)/2*W-q/2,y:(1-v.y)/2*H-z-4}}).filter(d=>d.q).sort((a,b)=>b.y-a.y);
+ds.forEach((d,i)=>{for(let l=0;l<8;l++){const c=ds.slice(0,i).find(e=>d.x<e.x+e.q+3&&e.x<d.x+d.q+3&&d.y<e.y+e.z+3&&e.y<d.y+d.z+3);if(!c)break;d.y=c.y-d.z-4}
+const y0=d.p.ly??d.y;d.p.ly=gan(y0,d.y,Math.min(1,dt*12));const an=d.x<-d.q||d.x>W||d.p.ly<-d.z||d.p.ly>H;d.p.l.style.visibility=an?'hidden':'visible';d.p.l.style.transform=`translate(${d.x.toFixed(1)}px,${d.p.ly.toFixed(1)}px)`});
+r.render(sc,cam)});
+</script></body></html>
